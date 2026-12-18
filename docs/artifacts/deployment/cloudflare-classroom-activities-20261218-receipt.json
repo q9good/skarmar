@@ -1,0 +1,29 @@
+{
+  "origin": "https://skarma.vip",
+  "worker": "skarma-web",
+  "source_sha": "2e0e138e0fbf378969c899ee626ce70251c01b08",
+  "previous_version": "4cf7c278-c902-46ef-aef1-2ee6a74a00ca",
+  "uploaded_version": "21cb3997-f16b-4bb0-87ab-9ca26bbc9830",
+  "operation": "deploy",
+  "deployed_version": "21cb3997-f16b-4bb0-87ab-9ca26bbc9830",
+  "state": "deployed_and_verified",
+  "deployed_source_sha": "2e0e138e0fbf378969c899ee626ce70251c01b08",
+  "model": "prd_v1",
+  "checks": {
+    "homepage": "matched_except_known_cf_analytics",
+    "javascript": "matched",
+    "cf_analytics_tags": 1,
+    "health": 200,
+    "anonymous": "passed",
+    "origins": "passed",
+    "prd_database": "startup_completed",
+    "formal_epoch": "completed_and_verified",
+    "temporary_path_after_removal": 404,
+    "original_namespace": "matched",
+    "lesson_backup": "restore_verified",
+    "reviewed_reclassification": "two_matching_readbacks",
+    "prior_receipts_and_references": "matched",
+    "lesson_identity": "matched"
+  },
+  "maintenance_version": "e70b5fd5-6cf5-4586-8b4b-9ad6702cf797"
+}

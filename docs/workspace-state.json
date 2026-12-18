@@ -4,7 +4,7 @@
   "timezone": "Asia/Singapore",
   "repository": "q9good/skarmar",
   "branch": "feat/tencent-informed-web",
-  "implementationCommit": "a8d5313c447f4f794d4c27c1addbbf8558c6bf83",
+  "implementationCommit": "2e0e138e0fbf378969c899ee626ce70251c01b08",
   "tasks": [
     {
       "id": "T01",
@@ -630,16 +630,16 @@
     {
       "id": "T90",
       "title": "历史老师建议逐条复核与保留式迁移",
-      "status": "in_progress",
+      "status": "done",
       "evidence": "docs/classroom-activities-2026-12-18.md",
-      "verification": "隔离事务预演通过，待正式备份与复核。"
+      "verification": "写入前取得加密课记备份与数据库恢复书签，隔离恢复通过。逐条审阅与预演后一次提交，两次回读一致，原课次、日期、课程与老师快照、记录人、历史回执、来源及账号信息核对通过。详表仅在私有工作区。"
     },
     {
       "id": "T91",
       "title": "课堂活动正式发布及生产核对",
-      "status": "in_progress",
+      "status": "done",
       "evidence": "docs/classroom-activities-2026-12-18.md",
-      "verification": "已核对原 Worker、域名和正式空间。"
+      "verification": "应用 2e0e138 已推送。原服务激活 21cb3997-f16b-4bb0-87ab-9ca26bbc9830，绑定、公开脚本、健康、鉴权、数据库启动与正式代际核对通过，临时签名入口已移除。"
     }
   ],
   "artifacts": [
@@ -2185,6 +2185,12 @@
       "title": "课堂活动 · 课记详情",
       "synthetic": true,
       "sha256": "e49d8e1040b7a221cd99a9efa6a0e3bdf4866f0b2793f0a70752710dcff91775"
+    },
+    {
+      "path": "docs/artifacts/deployment/cloudflare-classroom-activities-20261218-receipt.json",
+      "title": "课堂活动正式发布及迁移核对回执",
+      "sha256": "35e4965b47ddab83c395e7ce22418495d8d41a6dd172faed942605b488d7a6a8",
+      "synthetic": false
     }
   ]
 }
