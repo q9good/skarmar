@@ -640,6 +640,13 @@
       "status": "done",
       "evidence": "docs/classroom-activities-2026-12-18.md",
       "verification": "应用 2e0e138 已推送。原服务激活 21cb3997-f16b-4bb0-87ab-9ca26bbc9830，绑定、公开脚本、健康、鉴权、数据库启动与正式代际核对通过，临时签名入口已移除。"
+    },
+    {
+      "id": "T92",
+      "title": "复核提交后补充课堂活动的次序及课记迁移展示",
+      "status": "done",
+      "evidence": "docs/classroom-activities-2026-12-18.md",
+      "verification": "合成手机测试覆盖回执补充、课记详情修改和同日同课次序。已确认域名和脚本，按迁移后加密回读快照隔离复核所有已迁移课记详情。未重新读取实时私有课记，未部署。"
     }
   ],
   "artifacts": [
@@ -2191,6 +2198,12 @@
       "title": "课堂活动正式发布及迁移核对回执",
       "sha256": "35e4965b47ddab83c395e7ce22418495d8d41a6dd172faed942605b488d7a6a8",
       "synthetic": false
+    },
+    {
+      "path": "docs/artifacts/validation/classroom-activities-2026-12-18/after-submit.png",
+      "title": "提交课堂记录后的补充观察入口",
+      "synthetic": true,
+      "sha256": "c49771076c1a0abc2a7295c2c8dfd77b865b7419cb9d6251780d699679535aed"
     }
   ]
 }

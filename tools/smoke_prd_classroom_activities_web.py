@@ -35,6 +35,12 @@ with sync_playwright() as pw:
     def lessons():
         return page.request.get(base + '/api/prd/state', headers=headers).json()['lessons']
 
+    def check_activity_first():
+        choices = page.get_by_role('dialog').get_by_role('checkbox')
+        expect(choices.first).to_have_attribute('aria-label', '课堂活动')
+        expect(choices.nth(1)).to_have_attribute('aria-label', '老师交代的练习或建议')
+        expect(choices.first).to_be_visible()
+
     def record():
         click('记录课堂')
         click('课程名称（必填）：请选择课程')
@@ -42,7 +48,7 @@ with sync_playwright() as pw:
         click('授课老师（必填）：请选择老师')
         click('合成林老师')
         click('补充观察')
-        expect(page.get_by_role('dialog').get_by_role('checkbox').first).to_have_attribute('aria-label', '课堂活动')
+        check_activity_first()
 
     def finish():
         click('提交记录')
@@ -93,6 +99,7 @@ with sync_playwright() as pw:
     only.click()
     click(re.compile('^查看课记：合成游戏课'))
     click('补充／修改课堂观察')
+    check_activity_first()
     click('移除课堂活动 1')
     field('课堂活动 1').fill('按形状配对积木')
     control('老师交代的练习或建议', 'checkbox').click()
@@ -118,9 +125,31 @@ with sync_playwright() as pw:
     for label, value in [('课堂活动', obs['activity_notes']), ('老师建议', obs['teacher_notes'])]:
         assert row[next(i for i, col in enumerate(columns) if col.endswith(label))] == value
     record()
-    finish()
+    click('提交记录')
+    expect(page.get_by_role('dialog')).to_have_count(0)
+    expect(control('补充课堂观察')).to_be_visible(timeout=20000)
     blank, = [l for l in lessons() if l['id'] != original['id']]
     assert not blank['observation'].get('activity_notes') and not blank['request_generation']
+    # Same day, course and teacher. Follow the receipt to the second lesson.
+    click('补充课堂观察')
+    check_activity_first()
+    expect(control('课堂活动', 'checkbox')).not_to_be_checked()
+    page.screenshot(path=out / 'after-submit.png')
+    control('课堂活动', 'checkbox').click()
+    field('课堂活动 1').fill('合成拼图')
+    click('添加一条课堂活动')
+    field('课堂活动 2').fill('合成找颜色')
+    click('提交记录')
+    expect(page.get_by_role('dialog')).to_have_count(0)
+    page.reload()
+    expect(control('记录课堂')).to_be_visible()
+    saved = {l['id']:l for l in lessons()}
+    assert len(saved) == 2 and saved[original['id']] == updated
+    amended = saved[blank['id']]
+    assert amended['observation']['activity_notes'] == '合成拼图\n合成找颜色'
+    assert not amended['observation']['teacher_notes']
+    assert amended['observation_version'] == blank['observation_version'] + 1
+    print('PASS receipt and detail both show activities first. Receipt supplements only the intended same-day lesson.')
     assert not errors, errors
     print('PASS optional activities first, draft, queued upload, search, edit, details, independent teacher advice, Excel, blank lesson')
     browser.close()
