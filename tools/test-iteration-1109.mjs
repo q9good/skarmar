@@ -26,3 +26,22 @@ test('partial accepted snapshots preserve policy and original creation timestamp
  const original={...emptySnapshot,priority_policy:{version:2,minimum:0,maximum:200,method_per_goal:3,method_bonus_cap:30},created_at:{a:'2026-01-01'}};
  const result=mergeSnapshot(original,{...emptySnapshot,goals:[goal('a')]});assert.deepEqual(result.priority_policy,original.priority_policy);assert.deepEqual(result.created_at,original.created_at);
 });
+
+import {decodeLessonDrafts,emptyObservation,lessonSearchSources} from '../apps/client/src/prd-lessons.ts';
+import {decodeOutbox} from '../apps/client/src/prd-outbox.ts';
+test('activity-only and old drafts coexist and queued items do not become advice',()=>{
+ const old=emptyObservation('2026-12-16');
+ const activity=withObservationItems(old,[{id:'one',kind:'activity_notes',content:'轮流投球\n换手'}]);
+ const write=value=>({id:'lesson',operation_id:'op',expected_version:null,action:{kind:'observation',value}});
+ const draft=value=>decodeLessonDrafts(JSON.stringify({'lesson:observation':{phase:'observation',request:write(value)}}));
+ assert.ok(draft(old));
+ assert.ok(draft(activity));
+ assert.throws(()=>draft({...activity,activity_notes:42}));
+ assert.throws(()=>draft({...activity,items:[{...activity.items[0],kind:'unknown'}]}));
+ const entry={write:{kind:'lesson',value:write(activity)},status:'queued',reason:''};
+ const queued=decodeOutbox(JSON.stringify({schema:'skarmar.lesson-queue.v1',entries:{lesson:entry}}));
+ const observation=queued.entries.lesson.write.value.action.value;
+ assert.deepEqual(observation.items,activity.items);
+ assert.equal(observation.teacher_notes,'');
+ assert.deepEqual(lessonSearchSources({course:{name:'游戏'},teacher:{name:'合成老师'},observation},[],'投球'),['课堂活动']);
+});

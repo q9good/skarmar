@@ -16,7 +16,10 @@ export function buildBrief(data:Snapshot,records:EvidenceRecord[],o:BriefOptions
  }
  if(has('lesson'))for(const l of data.lessons){
   const selected=l.organization.targets.some(t=>o.goalIds.includes(t.goal.id)||t.ancestors.some(g=>o.goalIds.includes(g.id)))||l.organization.focus_goals.some(g=>o.goalIds.includes(g.id));
-  if(l.status==='recorded'&&inWindow(l.observation.business_date)&&selected)lines.push(`${l.observation.business_date} 课程 ${l.course.name}：${l.observation.notes}；老师建议：${l.observation.teacher_notes}`);
+  if(l.status==='recorded'&&inWindow(l.observation.business_date)&&selected){
+   const {activity_notes,notes,teacher_notes}=l.observation;
+   lines.push([`${l.observation.business_date} 课程 ${l.course.name}`,activity_notes&&`课堂活动：${activity_notes}`,notes,teacher_notes&&`老师建议：${teacher_notes}`].filter(Boolean).join('；'));
+  }
  }
  if(has('difficulty'))for(const k of data.knowledge){
   const selected=k.input.goal_ids.some(id=>o.goalIds.includes(id))||k.input.method_ids.some(mid=>data.methods.some(m=>m.id===mid&&m.input.goal_ids.some(id=>o.goalIds.includes(id))));

@@ -1,5 +1,5 @@
 import type {Observation} from './prd-lessons';
-export const observationKinds=['notes','teacher_notes','helpful_notes','progress_notes','interest_notes','difficulty_notes','cause_guess'] as const;
+export const observationKinds=['activity_notes','notes','teacher_notes','helpful_notes','progress_notes','interest_notes','difficulty_notes','cause_guess'] as const;
 export type ObservationKind=typeof observationKinds[number];
 export type ObservationItem={id:string;kind:ObservationKind;content:string};
 /** Old paragraphs remain one item; newline is never guessed to mean a new fact. */

@@ -173,3 +173,38 @@ fn closing_review_keeps_lesson_and_new_material_reopens_without_deleting_data() 
     );
     assert!(lesson(&mut db,&u,&l,Some(2),"organization",json!({"seen_observation_version":1,"request_generation":next["request_generation"],"processing":"complete"})).is_err());
 }
+
+#[test]
+fn activities_keep_identity_across_legacy_edits_and_clear_independently() {
+    let (mut db, u, _, c, t) = fixture();
+    let l = id();
+    let mut input = observation(&c, &t, "");
+    let items = json!([
+        {"id":id(),"kind":"activity_notes","content":"合成投球\n轮流"},
+        {"id":id(),"kind":"activity_notes","content":"合成积木"}
+    ]);
+    input["items"] = items.clone();
+    let first = lesson(&mut db, &u, &l, None, "observation", input).unwrap();
+    assert_eq!(first["request_generation"], 1);
+    assert_eq!(
+        first["observation"]["activity_notes"],
+        "合成投球\n轮流\n合成积木"
+    );
+    assert_eq!(first["observation"]["teacher_notes"], "");
+    let mut flat = observation(&c, &t, "");
+    flat["teacher_notes"] = json!("合成回家练习");
+    let second = lesson(&mut db, &u, &l, Some(1), "observation", flat).unwrap();
+    let mut edit = second["observation"].clone();
+    assert_eq!(
+        &edit["items"].as_array().unwrap()[..2],
+        items.as_array().unwrap()
+    );
+    edit["items"].as_array_mut().unwrap().drain(..2);
+    let cleared = lesson(&mut db, &u, &l, Some(2), "observation", edit).unwrap();
+    assert!(cleared["observation"].get("activity_notes").is_none());
+    assert_eq!(cleared["observation"]["teacher_notes"], "合成回家练习");
+    assert_eq!(cleared["request_generation"], 3);
+    assert_eq!(cleared["creator_id"], first["creator_id"]);
+    assert_eq!(cleared["course"], first["course"]);
+    assert_eq!(cleared["teacher"], first["teacher"]);
+}

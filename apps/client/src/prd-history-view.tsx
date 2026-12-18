@@ -33,4 +33,4 @@ export function HistoryPanel({data,close,object,openSession}:{data:Snapshot;clos
 function matches(data:Snapshot,id:string,all:Evidence[],kind:'goal'|'method'){
  const long=kind==='goal'&&data.goals.find(g=>g.id===id)?.input.level==='long';return all.filter(r=>matchesEvidence(r,id,kind,long));
 }
-function description(r:Evidence){return r.kind==='family'?(r.record as Session).input.summary?.targets.filter(t=>t.performed).map(t=>t.observation).filter(Boolean).join('；')||'未补充文字观察':[(r.record as Lesson).observation.notes,...(r.record as Lesson).organization.targets.map(t=>t.target.note)].filter(Boolean).join('；')||'未补充课堂观察';}
+function description(r:Evidence){return r.kind==='family'?(r.record as Session).input.summary?.targets.filter(t=>t.performed).map(t=>t.observation).filter(Boolean).join('；')||'未补充文字观察':[(r.record as Lesson).observation.activity_notes,(r.record as Lesson).observation.notes,...(r.record as Lesson).organization.targets.map(t=>t.target.note)].filter(Boolean).join('；')||'未补充课堂观察';}

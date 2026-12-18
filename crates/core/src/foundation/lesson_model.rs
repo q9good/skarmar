@@ -21,6 +21,8 @@ pub struct ObservationInput {
     pub teacher_id: String,
     #[serde(default)]
     pub notes: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_notes: Option<String>,
     #[serde(default)]
     pub teacher_notes: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]

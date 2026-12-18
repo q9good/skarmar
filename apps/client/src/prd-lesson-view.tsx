@@ -66,6 +66,7 @@ function CatalogChoice({ kind, value, relatedId, change, data, accepted, lesson,
   </View>;
 }
 const themes = [
+  ['activity_notes','课堂活动','这节课实际做了什么？每条记一个活动，老师布置的练习请写在下一栏。','例如：和同伴轮流把球投进篮子。'],
   ['teacher_notes','老师交代的练习或建议','想支持什么目标？遇到什么困难？老师怎样分析原因，建议怎样做？请把猜测与事实分开。','例如：目标是听完指令再开始；收玩具时常漏掉第二步。老师猜测是还没注意到提示，建议先叫名字、等他表示准备好，再给一个短指令；熟练后逐步增加步骤。'],
   ['difficulty_notes','我看到需要支持或提高的','当时想做什么？哪一步遇到了困难？怎样帮助后有什么变化？','例如：换材料时离开，大人陪他休息后再试'],
   ['helpful_notes','我看到的好方法','老师或孩子用了什么做法？在什么情况下有帮助？','例如：先让孩子选材料，再示范一步，他愿意接着试'],
@@ -276,7 +277,7 @@ export function LessonHub({ data:remoteData, actorId, actorName, admin, mode, re
           {validRange&&!totals.length&&<Text>{customRange?'这个时间段还没有上课记录。':'这个月还没有上课记录。'}</Text>}
           {selectedGroup&&totals.find(g=>g.id===selectedGroup)&&<ContentGroup title={`${totalsBy==='teacher'?'老师':'课程'}明细：${data.catalog.find(c=>c.id===selectedGroup)?.input.name??totals.find(g=>g.id===selectedGroup)!.name}`} tone="classroom"><Text>{start} 至 {end}，共 {totals.find(g=>g.id===selectedGroup)!.count} 节；下面每张卡片是一节课。</Text><Action title="收起课时明细" press={()=>setSelectedGroup(null)}/>{totals.find(g=>g.id===selectedGroup)!.records.map(l=><LessonCard key={l.id} lesson={l} open={()=>setDetail(l.id)}/>)}</ContentGroup>}
         </>:<>
-          <Field label="搜索课堂观察和老师建议" value={search} change={setSearch} multiline={false} placeholder="输入课程、老师或观察中的词"/><Check title="只看老师建议" checked={teachersOnly} press={()=>setTeachersOnly(!teachersOnly)}/>
+          <Field label="搜索课堂观察和老师建议" value={search} change={setSearch} multiline={false} placeholder="输入课程、老师、活动或观察中的词"/><Check title="只看老师建议" checked={teachersOnly} press={()=>setTeachersOnly(!teachersOnly)}/>
           {[...new Set(records.map(l=>l.course.id))].map(courseId=><View key={courseId} style={{gap:10}}><Text style={{fontSize:18,fontWeight:'600'}}>{data.catalog.find(c=>c.id===courseId)?.input.name??records.find(l=>l.course.id===courseId)?.course.name}</Text>{records.filter(l=>l.course.id===courseId).map(l=><LessonCard key={l.id} lesson={l} matchSource={search?searchSources(l).join('、'):teachersOnly?'老师建议':undefined} open={()=>setDetail(l.id)}/>)}</View>)}
           {!records.length&&<Text>这个月没有匹配的课记。</Text>}
         </>}
@@ -342,4 +343,4 @@ function LessonDate({value,today,disabled,change}:{value:string;today:string;dis
     <Action title="其他日期" disabled={disabled} secondary={!other} press={()=>setOther(true)}/></View>
     {other&&<DateField label="上课日期" value={value} disabled={disabled} onChange={change}/>}</Disclosure>;
 }
-function LessonCard({lesson:l,open,matchSource}:{lesson:Lesson;open:()=>void;matchSource?:string}) {return <View testID={`prd-lesson-${l.id}`} style={{gap:8,padding:14,borderRadius:12,backgroundColor:'#FFFFFF'}}><Text>{l.observation.business_date} · {l.course.name} · {l.teacher.name}</Text>{matchSource&&<Text>匹配来源：{matchSource}</Text>}<Text>记录者：{l.creator_name}</Text>{l.marked_error&&<Text accessibilityRole="alert" style={{color:neutral.danger,fontWeight:'600'}}>标记记错，等待管理员处理 · 本节仍计入课时</Text>}<Text>{l.observation.notes||l.observation.teacher_notes||observationItems(l.observation).find(item=>item.content.trim())?.content||'尚未补充观察'}</Text><Action title={`查看课记：${l.course.name} · ${l.observation.business_date}`} press={open}/></View>;}
+function LessonCard({lesson:l,open,matchSource}:{lesson:Lesson;open:()=>void;matchSource?:string}) {return <View testID={`prd-lesson-${l.id}`} style={{gap:8,padding:14,borderRadius:12,backgroundColor:'#FFFFFF'}}><Text>{l.observation.business_date} · {l.course.name} · {l.teacher.name}</Text>{matchSource&&<Text>匹配来源：{matchSource}</Text>}<Text>记录者：{l.creator_name}</Text>{l.marked_error&&<Text accessibilityRole="alert" style={{color:neutral.danger,fontWeight:'600'}}>标记记错，等待管理员处理 · 本节仍计入课时</Text>}<Text>{l.observation.activity_notes||l.observation.notes||l.observation.teacher_notes||observationItems(l.observation).find(item=>item.content.trim())?.content||'尚未补充观察'}</Text><Action title={`查看课记：${l.course.name} · ${l.observation.business_date}`} press={open}/></View>;}

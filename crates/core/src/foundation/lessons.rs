@@ -284,6 +284,7 @@ pub(super) fn source_observation(
 }
 fn has_observation(v: &ObservationInput) -> bool {
     [
+        v.activity_notes.as_deref().unwrap_or_default(),
         &v.notes,
         &v.teacher_notes,
         &v.difficulty_notes,
@@ -301,6 +302,7 @@ fn material_observation_changed(a: &ObservationInput, b: &ObservationInput) -> b
         || a.course_id != b.course_id
         || a.teacher_id != b.teacher_id
         || a.notes != b.notes
+        || a.activity_notes != b.activity_notes
         || a.teacher_notes != b.teacher_notes
         || a.difficulty_notes != b.difficulty_notes
         || a.helpful_notes != b.helpful_notes
@@ -308,7 +310,8 @@ fn material_observation_changed(a: &ObservationInput, b: &ObservationInput) -> b
         || a.interest_notes != b.interest_notes
         || a.cause_guess != b.cause_guess
 }
-const ITEM_KINDS: [&str; 7] = [
+const ITEM_KINDS: [&str; 8] = [
+    "activity_notes",
     "notes",
     "teacher_notes",
     "helpful_notes",
@@ -319,6 +322,7 @@ const ITEM_KINDS: [&str; 7] = [
 ];
 fn observation_field(v: &ObservationInput, k: &str) -> String {
     match k {
+        "activity_notes" => return v.activity_notes.clone().unwrap_or_default(),
         "notes" => &v.notes,
         "teacher_notes" => &v.teacher_notes,
         "helpful_notes" => &v.helpful_notes,
@@ -330,6 +334,11 @@ fn observation_field(v: &ObservationInput, k: &str) -> String {
     .clone()
 }
 fn observation_items(input: &mut ObservationInput, old: Option<&ObservationInput>) -> Result<()> {
+    // A legacy flat edit may omit this field. An explicit empty value or
+    // removal from the item list still clears it.
+    if input.activity_notes.is_none() {
+        input.activity_notes = old.and_then(|v| v.activity_notes.clone());
+    }
     let old_flat_edit = old.is_some_and(|before| {
         input.items == before.items
             && ITEM_KINDS
@@ -387,6 +396,8 @@ fn observation_items(input: &mut ObservationInput, old: Option<&ObservationInput
                 .collect::<Vec<_>>()
                 .join("\n")
         };
+        let activities = text("activity_notes");
+        input.activity_notes = (!activities.is_empty()).then_some(activities);
         input.notes = text("notes");
         input.teacher_notes = text("teacher_notes");
         input.helpful_notes = text("helpful_notes");

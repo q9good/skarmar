@@ -894,7 +894,15 @@ pub fn context(db: &dyn Sql, kind: &str, id: &str, page: u32) -> Result<Value> {
             .trim()
             .to_owned()
         };
-        evidence.push(value!({"changes":changes,"source":{"kind":"lesson","id":l.id,"version":l.version},"business_date":l.observation.business_date,"observation":l.observation.notes,"adult":adult,"conditions":l.observation.difficulty_notes,"signals":[]}));
+        let observation = match &l.observation.activity_notes {
+            Some(activities) if !activities.is_empty() => {
+                format!("课堂活动：{activities}\n{}", l.observation.notes)
+                    .trim_end()
+                    .to_owned()
+            }
+            _ => l.observation.notes,
+        };
+        evidence.push(value!({"changes":changes,"source":{"kind":"lesson","id":l.id,"version":l.version},"business_date":l.observation.business_date,"observation":observation,"adult":adult,"conditions":l.observation.difficulty_notes,"signals":[]}));
     }
     if kind == "goal" {
         for typ in ["moment", "measurement"] {

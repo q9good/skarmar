@@ -39,6 +39,7 @@ fn label(path: &str) -> String {
             "course" => "课程",
             "teacher" => "老师",
             "notes" => "观察",
+            "activity_notes" => "课堂活动",
             "teacher_notes" => "老师建议",
             "goal_id" => "目标ID",
             "method_id" => "方法ID",

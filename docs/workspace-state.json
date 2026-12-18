@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-24",
+  "updatedAt": "2026-12-18",
   "timezone": "Asia/Singapore",
   "repository": "q9good/skarmar",
   "branch": "feat/tencent-informed-web",
@@ -619,6 +619,27 @@
       "status": "done",
       "evidence": "docs/voice-input-research-2026-11-24.md",
       "verification": "核对现有 RN Web 输入框、PRD 和提示显示缺口；核实 Apple、国内安卓输入法、Web Speech、原生 Expo、腾讯及 Workers AI 文档，给出配额测算和合成短句真机验收方案。尚无家庭手机或大陆网络实测，未改变应用或生产。"
+    },
+    {
+      "id": "T89",
+      "title": "课堂活动首位可选、逐条记录并独立检索导出",
+      "status": "done",
+      "evidence": "docs/classroom-activities-2026-12-18.md",
+      "verification": "隔离手机视窗、草稿、队列、编辑、搜索及 Excel 分列核对通过。"
+    },
+    {
+      "id": "T90",
+      "title": "历史老师建议逐条复核与保留式迁移",
+      "status": "in_progress",
+      "evidence": "docs/classroom-activities-2026-12-18.md",
+      "verification": "隔离事务预演通过，待正式备份与复核。"
+    },
+    {
+      "id": "T91",
+      "title": "课堂活动正式发布及生产核对",
+      "status": "in_progress",
+      "evidence": "docs/classroom-activities-2026-12-18.md",
+      "verification": "已核对原 Worker、域名和正式空间。"
     }
   ],
   "artifacts": [
@@ -2152,6 +2173,18 @@
       "title": "家庭总结方法确认独立公开验收",
       "sha256": "644401aa0dd72e991f2c730cf321267ca43ea51b939af0423590bd67115065fe",
       "synthetic": false
+    },
+    {
+      "path": "docs/artifacts/validation/classroom-activities-2026-12-18/entry.png",
+      "title": "课堂活动 · 逐条录入",
+      "synthetic": true,
+      "sha256": "561b9947c4017207031011961c6667db33d8d6e21a1fc379c594f499b4f02384"
+    },
+    {
+      "path": "docs/artifacts/validation/classroom-activities-2026-12-18/detail.png",
+      "title": "课堂活动 · 课记详情",
+      "synthetic": true,
+      "sha256": "e49d8e1040b7a221cd99a9efa6a0e3bdf4866f0b2793f0a70752710dcff91775"
     }
   ]
 }
