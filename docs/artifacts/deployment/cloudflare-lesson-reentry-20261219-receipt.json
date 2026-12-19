@@ -1,0 +1,20 @@
+{
+  "worker": "skarma-web",
+  "origin": "https://skarma.vip",
+  "source_sha": "a49214fe35a482fa176b6b48460a2eebe72aab48",
+  "state": "deployed_and_verified",
+  "operation": "deploy",
+  "model": "prd_v1",
+  "previous_version": "21cb3997-f16b-4bb0-87ab-9ca26bbc9830",
+  "uploaded_version": "23625ae4-d026-4a8b-83c6-5ea99401843b",
+  "deployed_version": "23625ae4-d026-4a8b-83c6-5ea99401843b",
+  "checks": {
+    "homepage": "matched_except_known_cf_analytics",
+    "javascript": "matched",
+    "cf_analytics_tags": 1,
+    "health": 200,
+    "anonymous": "passed",
+    "origins": "passed",
+    "prd_database": "startup_completed"
+  }
+}

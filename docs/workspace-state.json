@@ -4,7 +4,7 @@
   "timezone": "Asia/Singapore",
   "repository": "q9good/skarmar",
   "branch": "feat/tencent-informed-web",
-  "implementationCommit": "2e0e138e0fbf378969c899ee626ce70251c01b08",
+  "implementationCommit": "a49214fe35a482fa176b6b48460a2eebe72aab48",
   "tasks": [
     {
       "id": "T01",
@@ -647,6 +647,13 @@
       "status": "done",
       "evidence": "docs/classroom-activities-2026-12-18.md",
       "verification": "合成手机测试覆盖回执补充、课记详情修改和同日同课次序。已确认域名和脚本，按迁移后加密回读快照隔离复核所有已迁移课记详情。未重新读取实时私有课记，未部署。"
+    },
+    {
+      "id": "T93",
+      "title": "再次进入补充观察时显示课堂活动并保留未提交的草稿",
+      "status": "done",
+      "evidence": "docs/lesson-reentry-2026-12-19.md",
+      "verification": "手机视窗覆盖回执、详情、继续课记、跨端更新及备份后载入。隔离核对迁移后快照中的 58 节补充表单。类型、构建、102 项客户端测试及 7 组 Web 流程通过。已发布并核对线上脚本、原存储和正式代际。未核验用户设备页面。"
     }
   ],
   "artifacts": [
@@ -2216,6 +2223,12 @@
       "title": "载入新版本后显示课堂活动与建议",
       "synthetic": true,
       "sha256": "3805ccde58374d68d5870a7f047fd1813a0bf69186f11f875c82f2289f6b549f"
+    },
+    {
+      "path": "docs/artifacts/deployment/cloudflare-lesson-reentry-20261219-receipt.json",
+      "title": "课堂活动再次进入补充观察发布回执",
+      "synthetic": false,
+      "sha256": "2db6795ba423f92819dfc939d814abdee2f199f01fcda234f35d7c381ab9ab1a"
     }
   ]
 }
