@@ -15,6 +15,17 @@ export type OrganizationInput = { feedback?:import('./prd-followups').PracticeFe
 export type LessonAction = { kind: 'observation'; value: Observation } | { kind: 'organization'; value: OrganizationInput } | { kind: 'withdraw'|'delete'|'acknowledge' } | { kind: 'mark_error'; value: { marked: boolean } };
 export type LessonWrite = { id: string; operation_id: string; expected_version: number|null; action: LessonAction };
 export type LessonDraft = { request: LessonWrite; phase: 'basic'|'observation'|'organization'|'administration'|'dismissal'; source?: Observation; pending?: LessonWrite; backup?: LessonWrite };
+export const observationForEdit = (value:Observation):Observation => ({...value,request_review:false,review_message:''});
+
+// Opening an existing lesson creates a draft even when nothing is typed.
+// Only an exact copy of that original editor value may follow a newer version.
+export function canRefreshObservation(draft:LessonDraft, lesson:Lesson):boolean {
+  const {request,source}=draft;
+  return draft.phase==='observation' && !draft.pending && !draft.backup && !!source &&
+    lesson.status==='recorded' && request.id===lesson.id && request.action.kind==='observation' &&
+    request.expected_version!==null && request.expected_version<lesson.observation_version &&
+    JSON.stringify(request.action.value)===JSON.stringify(observationForEdit(source));
+}
 // Validate persisted input before rendering it; never replace an unreadable queue.
 export function decodeLessonDrafts(raw: string|null): Record<string,LessonDraft> {
   if (raw === null) return {};

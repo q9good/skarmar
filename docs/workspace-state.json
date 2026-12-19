@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-19",
   "timezone": "Asia/Singapore",
   "repository": "q9good/skarmar",
   "branch": "feat/tencent-informed-web",
@@ -2204,6 +2204,18 @@
       "title": "提交课堂记录后的补充观察入口",
       "synthetic": true,
       "sha256": "c49771076c1a0abc2a7295c2c8dfd77b865b7419cb9d6251780d699679535aed"
+    },
+    {
+      "path": "docs/artifacts/validation/lesson-reentry-2026-12-19/reopened.png",
+      "title": "从提交回执再次进入课堂活动",
+      "synthetic": true,
+      "sha256": "333e6ae1262969fa3f4a451156bde027e6597b5f660c880770e2aed3d6359b29"
+    },
+    {
+      "path": "docs/artifacts/validation/lesson-reentry-2026-12-19/newer-shared.png",
+      "title": "载入新版本后显示课堂活动与建议",
+      "synthetic": true,
+      "sha256": "3805ccde58374d68d5870a7f047fd1813a0bf69186f11f875c82f2289f6b549f"
     }
   ]
 }

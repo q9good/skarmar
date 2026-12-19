@@ -29,7 +29,7 @@ import { useAuth } from './auth';
 import { DetailOverlay } from './overlay';
 import { Pressable, Text, TextInput } from './readability';
 import type { Catalog, Saved, Snapshot } from './foundation';
-import { decodeLessonDrafts, emptyObservation, organizationOf, observationText, lessonSearchSources, needsReview, currentlyClaimed, monthRange, shiftMonth, lessonTotals, rankedCatalogChoices, type Lesson, type LessonDraft, type LessonWrite, type Observation, type OrganizationInput, type NewKnowledge, type WithdrawalCapability } from './prd-lessons';
+import { canRefreshObservation, observationForEdit, decodeLessonDrafts, emptyObservation, organizationOf, observationText, lessonSearchSources, needsReview, currentlyClaimed, monthRange, shiftMonth, lessonTotals, rankedCatalogChoices, type Lesson, type LessonDraft, type LessonWrite, type Observation, type OrganizationInput, type NewKnowledge, type WithdrawalCapability } from './prd-lessons';
 const queues = new Map<string, Promise<void>>();
 const labelsForFeedback=(v:string)=>({helpful:'有帮助',uncertain:'不确定',unhelpful:'没帮上'} as Record<string,string>)[v]??v;
 const note = (e: unknown) => e instanceof Error ? e.message : '操作未完成，请保留填写后重试';
@@ -74,16 +74,18 @@ const themes = [
   ['interest_notes','感兴趣、主动尝试、和人互动的','什么吸引了他？他怎样主动表达或邀请别人？','例如：拿着新玩具来找我一起玩'],
 ] as const;
 function ObservationFields({value,change,disabled}:{value:Observation;change:(v:Partial<Observation>)=>void;disabled:boolean}){
- const initial=observationItems(value),[open,setOpen]=useState<string[]>(()=>[...new Set(initial.map(i=>i.kind))]);
+ // When a draft is replaced, new categories follow the incoming items.
+ const [expanded,setExpanded]=useState<Partial<Record<ObservationKind,boolean>>>({});
  const update=(items:ObservationItem[])=>{const normalized=items.map(i=>i.id.startsWith('legacy-')?{...i,id:uuid()}:i);change(withObservationItems(value,normalized));};
  const rows=observationItems(value),allThemes=[...themes,['notes','今天课上怎么样？','一条记一件事：看到什么、成人怎样回应、后来怎样。','例如：今天一起玩了轮流游戏'],['cause_guess','原因猜测（待核实）','每条猜测单独记录，不把猜测当成事实。','例如：也许是在等候时需要休息']] as const;
  return <><Text>想补充哪些线索？每类可逐条添加，一条只记一件事；也可以全部跳过。</Text>{allThemes.map(([key,title,question,example])=>{
-  const items=rows.filter(i=>i.kind===key),visible=open.includes(key);
+  const items=rows.filter(i=>i.kind===key),visible=expanded[key]??(items.length>0);
+  const count=items.filter(i=>i.content.trim()).length;
   return <View key={key} style={{gap:8}}><Check title={title} checked={visible} disabled={disabled} press={()=>{
    if(!visible&&!items.length)update([...rows,{id:uuid(),kind:key,content:''}]);
-   setOpen(v=>v.includes(key)?v.filter(k=>k!==key):[...v,key]);
-  }}/>{visible&&<>
-   {items.map((item,index)=><View key={item.id} style={{gap:6,padding:10,borderWidth:1,borderColor:neutral.border,borderRadius:10}}><Field label={`${title} ${index+1}`} question={question} value={item.content} placeholder={example} exampleInitiallyOpen change={content=>update(rows.map(i=>i.id===item.id?{...i,content}:i))} disabled={disabled}/><Action title={`移除${title} ${index+1}`} disabled={disabled} press={()=>update(rows.filter(i=>i.id!==item.id))}/></View>)}
+   setExpanded(v=>({...v,[key]:!visible}));
+  }}/>{!visible&&count>0&&<Text>{title}已填 {count} 条，点上方展开查看。</Text>}{visible&&<>
+   {items.map((item,index)=><View key={item.id} style={{gap:6,padding:10,borderWidth:1,borderColor:neutral.border,borderRadius:10}}><Field label={`${title} ${index+1}`} question={question} value={item.content} placeholder={example} exampleInitiallyOpen={!item.content.trim()} change={content=>update(rows.map(i=>i.id===item.id?{...i,content}:i))} disabled={disabled}/><Action title={`移除${title} ${index+1}`} disabled={disabled} press={()=>update(rows.filter(i=>i.id!==item.id))}/></View>)}
    <Action title={`添加一条${title}`} disabled={disabled} press={()=>update([...rows,{id:uuid(),kind:key as ObservationKind,content:''}])}/>
   </>}</View>;
  })}<Text>补充或更新后自动提醒家人回看；每条都独立保留，不自动生成目标或经验。</Text><Check title="请爸爸妈妈看看" checked={value.request_review} disabled={disabled} press={()=>change({request_review:!value.request_review})}/>{value.request_review&&<Field label="给家人的留言（可选）" value={value.review_message} change={review_message=>change({review_message})} disabled={disabled}/>}
@@ -172,8 +174,9 @@ export function LessonHub({ data:remoteData, actorId, actorName, admin, mode, re
   const open=(lesson?:Lesson,phase:LessonDraft['phase']='basic')=>{
     if(!ready||!outbox.ready)return;
     const id=lesson?.id??uuid(), key=`${id}:${phase==='dismissal'?'dismissal':phase==='organization'?'organization':'observation'}`;
-    if(!refs.current[key]){
-      const draft:LessonDraft={phase,source:lesson?.observation,request:{id,operation_id:uuid(),expected_version:lesson?(phase==='organization'||phase==='dismissal'?lesson.organization_version:lesson.observation_version):null,action:(phase==='organization'||phase==='dismissal')&&lesson?{kind:'organization',value:{...organizationOf(lesson),...(phase==='dismissal'?{processing:'complete' as const,outcome:'关闭本次待办：重复或无需继续整理'}:{})}}:{kind:'observation',value:lesson?{...lesson.observation,request_review:false,review_message:''}:emptyObservation(localDate())}}};
+    const existing=refs.current[key];
+    if(!existing||(phase==='observation'&&lesson&&canRefreshObservation(existing,lesson))){
+      const draft:LessonDraft={phase,source:lesson?.observation,request:{id,operation_id:uuid(),expected_version:lesson?(phase==='organization'||phase==='dismissal'?lesson.organization_version:lesson.observation_version):null,action:(phase==='organization'||phase==='dismissal')&&lesson?{kind:'organization',value:{...organizationOf(lesson),...(phase==='dismissal'?{processing:'complete' as const,outcome:'关闭本次待办：重复或无需继续整理'}:{})}}:{kind:'observation',value:lesson?observationForEdit(lesson.observation):emptyObservation(localDate())}}};
       void persist({...refs.current,[key]:draft});
     }
     setEditor(key);setDiscard(false);setError('');setNotice('');setDetail(null);
@@ -256,7 +259,10 @@ export function LessonHub({ data:remoteData, actorId, actorName, admin, mode, re
       </View>}
       {interventionEntry}
       {mode==='today'&&draftRecovery()}{mode==='today'&&Object.entries(drafts).some(([,d])=>!(d.request.expected_version===null&&d.request.action.kind==='observation'&&outbox.value.entries[d.request.id]))&&<Action title="继续课记" press={()=>setDraftChooser(true)}/>}
-      {mode==='today'&&draftChooser&&<DetailOverlay title="选择继续的课记" close={()=>setDraftChooser(false)}>{Object.entries(drafts).filter(([,d])=>!(d.request.expected_version===null&&d.request.action.kind==='observation'&&outbox.value.entries[d.request.id])).map(([entry,d])=><Action key={entry} title={`继续：${draftName(d)}`} press={()=>{setDraftChooser(false);setEditor(entry);setDiscard(false);setError('');}}/>)}{!Object.keys(drafts).length&&<Text>没有未完成课记。</Text>}</DetailOverlay>}
+      {mode==='today'&&draftChooser&&<DetailOverlay title="选择继续的课记" close={()=>setDraftChooser(false)}>{Object.entries(drafts).filter(([,d])=>!(d.request.expected_version===null&&d.request.action.kind==='observation'&&outbox.value.entries[d.request.id])).map(([entry,d])=><Action key={entry} title={`继续：${draftName(d)}`} press={()=>{setDraftChooser(false);
+        const lesson=data.lessons.find(l=>l.id===d.request.id);
+        if(lesson&&d.phase==='observation'&&outbox.ready)open(lesson,'observation');
+        else {setEditor(entry);setDiscard(false);setError('');}}}/>)}{!Object.keys(drafts).length&&<Text>没有未完成课记。</Text>}</DetailOverlay>}
       {mode==='today'?<>
         {!inboxManaged&&<>
         {data.lessons.filter(needsReview).length>0&&<><Text style={{fontSize:18,fontWeight:'600'}}>请家人查看</Text>{data.lessons.filter(needsReview).map(l=><View key={l.id} style={{padding:12,backgroundColor:'#FFFFFF',gap:8,borderRadius:10}}><Text>{l.request_name}请查看：{l.course.name} · {l.observation.business_date}</Text><Text>{l.request_message||'无留言，也可以直接看看观察。'}</Text><Action title={`整理：${l.course.name}`} press={()=>open(l,'organization')} /></View>)}</>}
@@ -287,14 +293,14 @@ export function LessonHub({ data:remoteData, actorId, actorName, admin, mode, re
       {error&&<Text accessibilityRole="alert">{error}</Text>}
       {draftRecovery()}<OptionsUpdate changed={candidate.changed} refresh={candidate.refresh}/>
       {conflict&&remote&&!draft.pending&&<View style={{padding:12,backgroundColor:'#FFFFFF',gap:10}}><Text>这一部分已有新版本，当前填写仍保留。</Text><ReadObservation value={remote.observation}/>
-        <Action title="备份填写并载入最新课记" disabled={busy} press={()=>void(async()=>{try{await AsyncStorage.setItem(`${storageKey}:backup:${Date.now()}`,JSON.stringify(draft));const kind=draft.request.action.kind;const nextAction:LessonWrite['action']=kind==='observation'?{kind,value:{...remote.observation,request_review:false,review_message:''}}:kind==='organization'?{kind,value:{...organizationOf(remote),...(draft.phase==='dismissal'?{processing:'complete' as const,outcome:draft.request.action.kind==='organization'?draft.request.action.value.outcome:'关闭本次待办'}:{})}}:draft.request.action;await persist({...refs.current,[editor!]:{...draft,backup:draft.request,source:remote.observation,request:{...draft.request,expected_version:expected,operation_id:uuid(),action:nextAction}}});setError('');}catch(e){setError(note(e));}})()}/></View>}
+        <Action title="备份填写并载入最新课记" disabled={busy} press={()=>void(async()=>{try{await AsyncStorage.setItem(`${storageKey}:backup:${Date.now()}`,JSON.stringify(draft));const kind=draft.request.action.kind;const nextAction:LessonWrite['action']=kind==='observation'?{kind,value:observationForEdit(remote.observation)}:kind==='organization'?{kind,value:{...organizationOf(remote),...(draft.phase==='dismissal'?{processing:'complete' as const,outcome:draft.request.action.kind==='organization'?draft.request.action.value.outcome:'关闭本次待办'}:{})}}:draft.request.action;await persist({...refs.current,[editor!]:{...draft,backup:draft.request,source:remote.observation,request:{...draft.request,expected_version:expected,operation_id:uuid(),action:nextAction}}});setError('');}catch(e){setError(note(e));}})()}/></View>}
       {draft.backup&&<View style={{gap:8}}><Text style={{fontWeight:'600'}}>此前填写的备份，可长按复制</Text>{draft.backup.action.kind==='observation'?<ReadObservation value={draft.backup.action.value}/>:draft.backup.action.kind==='organization'?<>{draft.backup.action.value.new_knowledge.map(k=><Text selectable key={k.id}>{k.content}</Text>)}{draft.backup.action.value.new_actions.map(a=><Text selectable key={a.id}>{a.content}</Text>)}{draft.backup.action.value.feedback?.map(f=><Text selectable key={f.id}>{labelsForFeedback(f.result)}：{f.observation}</Text>)}</>:null}</View>}
       {observe&&<>
         <LessonDate value={observe.business_date} today={today} disabled={busy||Boolean(draft.pending)} change={business_date=>patch({business_date})}/>
         <CatalogChoice kind="course" value={observe.course_id} relatedId={observe.teacher_id} change={course_id=>patch({course_id})} data={data} accepted={catalogSaved} lesson={remote} disabled={busy||Boolean(draft.pending)}/>
         <CatalogChoice kind="teacher" value={observe.teacher_id} relatedId={observe.course_id} change={teacher_id=>patch({teacher_id})} data={data} accepted={catalogSaved} lesson={remote} disabled={busy||Boolean(draft.pending)}/>
         {active.filter(l=>l.id!==draft.request.id&&l.observation.business_date===observe.business_date&&l.course.id===observe.course_id&&l.teacher.id===observe.teacher_id).map(l=><Text key={l.id}>同日已有记录：{l.creator_name}，{new Date(l.created_at).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai'})}；确实是另一节仍可提交。</Text>)}
-        {draft.phase==='basic'?<Action title="补充观察" disabled={busy||Boolean(draft.pending)} press={()=>void persist({...refs.current,[editor!]:{...draft,phase:'observation'}})}/>:<ObservationFields value={observe} change={patch} disabled={busy||Boolean(draft.pending)}/>}
+        {draft.phase==='basic'&&!remote&&!observationItems(observe).length?<Action title="补充观察" disabled={busy||Boolean(draft.pending)} press={()=>void persist({...refs.current,[editor!]:{...draft,phase:'observation'}})}/>:<ObservationFields key={`${editor}:${draft.request.expected_version}`} value={observe} change={patch} disabled={busy||Boolean(draft.pending)}/>}
       </>}
       {draft.phase==='organization'&&draft.request.action.kind==='organization'&&remote&&<OrganizationFields createGoal={createGoal} createMethod={createMethod} openKnowledge={openKnowledge} value={draft.request.action.value} change={patch} data={options} lesson={remote} source={draft.source} actorId={actorId} disabled={busy||Boolean(draft.pending)}/>}
       {draft.phase==='dismissal'&&draft.request.action.kind==='organization'&&<><Text>只关闭这次查看请求，不删除课记或已有关联。重复材料可以在此说明；后来补充新观察会再次提醒。</Text>{draft.source&&<ReadObservation value={draft.source}/>}<Field label="关闭说明（可选）" value={draft.request.action.value.outcome} change={outcome=>patch({outcome})} disabled={busy||Boolean(draft.pending)}/></>}

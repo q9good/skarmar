@@ -59,7 +59,7 @@ test('multiple drafts and exact pending operations survive serialization; malfor
   assert.deepEqual(decodeDrafts(null),{});
 });
 
-import { commonChoices, rankedCatalogChoices, decodeLessonDrafts, emptyObservation, lessonSearchSources, monthRange, shiftMonth, teacherTotals, lessonTotals } from '../apps/client/src/prd-lessons.ts';
+import { commonChoices, rankedCatalogChoices, canRefreshObservation, observationForEdit, decodeLessonDrafts, emptyObservation, lessonSearchSources, monthRange, shiftMonth, teacherTotals, lessonTotals } from '../apps/client/src/prd-lessons.ts';
 import {goalMethodHierarchy} from '../apps/client/src/goal-method-hierarchy.ts';
 const lesson=(id,day,teacher='t',course='c',status='recorded')=>({id,version:1,observation_version:1,organization_version:1,created_at:day+'T00:00:00Z',creator_id:'u',creator_name:'测试',acknowledgements:[],request_generation:0,requested_by:null,request_name:null,request_message:'',status,marked_error:false,observation:{...emptyObservation(day),course_id:course,teacher_id:teacher},teacher:{id:teacher,name:'旧名称',kind:'teacher',version:1},course:{id:course,name:'课程',kind:'course',version:1},organization:{seen_observation_version:0,targets:[],methods:[],focus_goals:[],processed_request_generation:0,state:'pending',claimed_by:null,claimed_name:null,outcome:''}});
 test('lesson totals use stable teacher identity, include marked errors, exclude tombstones and respect calendar bounds',()=>{
@@ -138,6 +138,24 @@ test('pair frequency ties use latest pair date, include marked lessons, keep eve
  assert.deepEqual(commonChoices(rows,catalog,'teacher','2024-03-04','c').map(c=>c.id),['b','c','d','e']);
  assert.deepEqual(rankedCatalogChoices([],catalog,'teacher','2024-03-04','c').map(c=>c.id),['a','b','c','d','e','f']);
  assert.deepEqual(commonChoices([],catalog,'teacher','2024-03-04','c'),[]);
+});
+test('only untouched observation drafts follow newer versions on re-entry',()=>{
+  const source={...emptyObservation('2026-12-16'),teacher_notes:'原建议',request_review:true,review_message:'请看'};
+  const saved={id:'l',status:'recorded',observation_version:3};
+  const value=observationForEdit(source);
+  assert.equal(value.request_review,false);
+  assert.equal(value.review_message,'');
+  const request={id:'l',operation_id:'op',expected_version:2,action:{kind:'observation',value}};
+  const draft={source,phase:'observation',request};
+  assert.equal(canRefreshObservation(draft,saved),true);
+  for(const other of [{id:'other'},{status:'withdrawn'},{observation_version:1},{observation_version:2}])
+    assert.equal(canRefreshObservation(draft,{...saved,...other}),false);
+  for(const local of [{source:undefined},{pending:request},{backup:request},{phase:'basic'},
+    {request:{...request,expected_version:null}},{request:{...request,action:{kind:'organization'}}}])
+    assert.equal(canRefreshObservation({...draft,...local},saved),false);
+  for(const change of [{teacher_notes:''},{course_id:'x'},{business_date:'2026-12-15'},{request_review:true},
+    {items:[{id:'first',kind:'activity_notes',content:'本机刚补充'}]}])
+    assert.equal(canRefreshObservation({...draft,request:{...request,action:{kind:'observation',value:{...value,...change}}}},saved),false);
 });
 test('lesson drafts validate nested payloads, zones and exact pending requests before rendering without losing original raw data',()=>{
   const request={id:'l',operation_id:'op',expected_version:null,action:{kind:'observation',value:emptyObservation('2024-03-04')}};

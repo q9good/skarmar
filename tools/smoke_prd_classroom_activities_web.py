@@ -77,9 +77,17 @@ with sync_playwright() as pw:
     field('课堂活动 1').scroll_into_view_if_needed()
     page.screenshot(path=out / 'entry.png')
     click('关闭记录课堂')
+    # Even a restored draft with the old basic step must reveal existing items.
+    page.evaluate("""() => {
+        const key = Object.keys(localStorage).find(k => k.endsWith('lesson-drafts:v1'));
+        const drafts = JSON.parse(localStorage.getItem(key));
+        Object.values(drafts)[0].phase = 'basic';
+        localStorage.setItem(key, JSON.stringify(drafts));
+    }""")
     page.reload()
     click('继续课记')
     click(re.compile('^继续：.*合成游戏课'))
+    check_activity_first()
     expect(field('课堂活动 2')).to_have_value('按颜色配对积木')
     click('添加一条课堂活动')
     field('课堂活动 3').fill('   ')
@@ -141,6 +149,21 @@ with sync_playwright() as pw:
     field('课堂活动 2').fill('合成找颜色')
     click('提交记录')
     expect(page.get_by_role('dialog')).to_have_count(0)
+    # Reopen from the same receipt after adding activities, with no page reload.
+    click('补充课堂观察')
+    check_activity_first()
+    expect(field('课堂活动 1')).to_have_value('合成拼图')
+    expect(field('课堂活动 2')).to_have_value('合成找颜色')
+    field('课堂活动 1').scroll_into_view_if_needed()
+    page.screenshot(path=out / 'reopened.png')
+    control('课堂活动', 'checkbox').click()
+    expect(field('课堂活动 1')).to_have_count(0)
+    expect(page.get_by_text('课堂活动已填 2 条，点上方展开查看。', exact=True)).to_be_visible()
+    click('关闭记录课堂')
+    click('补充课堂观察')
+    check_activity_first()
+    expect(field('课堂活动 2')).to_have_value('合成找颜色')
+    click('关闭记录课堂')
     page.reload()
     expect(control('记录课堂')).to_be_visible()
     saved = {l['id']:l for l in lessons()}
@@ -150,6 +173,93 @@ with sync_playwright() as pw:
     assert not amended['observation']['teacher_notes']
     assert amended['observation_version'] == blank['observation_version'] + 1
     print('PASS receipt and detail both show activities first. Receipt supplements only the intended same-day lesson.')
+
+    def from_detail(lesson_id):
+        page.get_by_test_id('prd-lesson-' + lesson_id).get_by_role('button', name=re.compile('^查看课记：')).click()
+        click('补充／修改课堂观察')
+        check_activity_first()
+
+    click('记录')
+    from_detail(blank['id'])
+    expect(field('课堂活动 1')).to_have_value('合成拼图')
+    expect(field('课堂活动 2')).to_have_value('合成找颜色')
+    click('关闭记录课堂')
+    print('PASS second and third receipt entry, after reload and through lesson detail', flush=True)
+
+    # Simply opening and closing a blank lesson must not mask a later activity.
+    click('今天')
+    record()
+    finish()
+    third, = [l for l in lessons() if l['id'] not in saved]
+    click('记录')
+    from_detail(third['id'])
+    click('关闭记录课堂')
+    activity = {'id': str(uuid4()), 'kind': 'activity_notes', 'content': '合成接力游戏'}
+    patch = {'id': third['id'], 'operation_id': str(uuid4()), 'expected_version': third['observation_version'],
+             'action': {'kind': 'observation', 'value': {**third['observation'], 'items': [activity]}}}
+    assert page.request.put(base + '/api/prd/lessons/' + third['id'], headers=headers, data=patch).ok
+    page.reload()
+    click('记录')
+    from_detail(third['id'])
+    expect(control('备份填写并载入最新课记')).to_have_count(0)
+    expect(field('课堂活动 1')).to_have_value('合成接力游戏')
+    click('关闭记录课堂')
+
+    # The draft chooser must refresh untouched drafts too.
+    current = next(l for l in lessons() if l['id'] == third['id'])
+    relay = {**activity, 'content': '合成接力游戏第二轮'}
+    patch = {**patch, 'operation_id': str(uuid4()), 'expected_version': current['observation_version'],
+             'action': {'kind': 'observation', 'value': {**current['observation'], 'items': [relay]}}}
+    assert page.request.put(base + '/api/prd/lessons/' + third['id'], headers=headers, data=patch).ok
+    page.reload()
+    click('继续课记')
+    # Two same-day drafts, most recently opened lesson comes last.
+    choices = page.get_by_role('button', name=re.compile('^继续：.*合成游戏课'))
+    expect(choices).to_have_count(2)
+    choices.last.click()
+    check_activity_first()
+    expect(control('备份填写并载入最新课记')).to_have_count(0)
+    expect(field('课堂活动 1')).to_have_value('合成接力游戏第二轮')
+    click('关闭记录课堂')
+
+    # A genuine local edit must be backed up explicitly. Teacher advice was
+    # recorded first, and a different device then added the first activity.
+    record()
+    teacher = '老师交代的练习或建议'
+    control(teacher, 'checkbox').click()
+    field(teacher + ' 1').fill('合成每日读故事')
+    finish()
+    fourth, = [l for l in lessons() if l['id'] not in saved and l['id'] != third['id']]
+    click('记录')
+    from_detail(fourth['id'])
+    field(teacher + ' 1').fill('合成本地未提交的建议')
+    click('关闭记录课堂')
+    obs = fourth['observation']
+    items = [*obs['items'], {**activity, 'id': str(uuid4()), 'content': '合成故事接龙'}]
+    patch = {'id': fourth['id'], 'operation_id': str(uuid4()), 'expected_version': fourth['observation_version'],
+             'action': {'kind': 'observation', 'value': {**obs, 'items': items}}}
+    assert page.request.put(base + '/api/prd/lessons/' + fourth['id'], headers=headers, data=patch).ok
+    page.reload()
+    click('记录')
+    from_detail(fourth['id'])
+    expect(dialog.get_by_text('1. 课堂活动', exact=True)).to_be_visible()
+    expect(field(teacher + ' 1')).to_have_value('合成本地未提交的建议')
+    expect(control('提交记录')).to_be_disabled()
+    click('备份填写并载入最新课记')
+    expect(dialog.get_by_text('合成本地未提交的建议', exact=True)).to_be_visible()
+    expect(field('课堂活动 1')).to_have_value('合成故事接龙')
+    expect(field(teacher + ' 1')).to_have_value('合成每日读故事')
+    check_activity_first()
+    field('课堂活动 1').scroll_into_view_if_needed()
+    page.screenshot(path=out / 'newer-shared.png')
+    click('关闭记录课堂')
+    from_detail(fourth['id'])
+    expect(field('课堂活动 1')).to_have_value('合成故事接龙')
+    expect(dialog.get_by_text('合成本地未提交的建议', exact=True)).to_be_visible()
+    current = {l['id']: l for l in lessons()}
+    assert len(current) == 4 and current[fourth['id']]['observation']['items'] == items
+    assert current[blank['id']] == amended and current[original['id']] == updated
+    print('PASS newer activities open automatically, local edits remain recoverable, no write on reopen')
     assert not errors, errors
     print('PASS optional activities first, draft, queued upload, search, edit, details, independent teacher advice, Excel, blank lesson')
     browser.close()
